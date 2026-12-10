@@ -1,0 +1,15 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/mb_root" android:orientation="vertical" android:gravity="center_vertical" android:background="@drawable/mb_widget_background" android:layout_width="match_parent" android:layout_height="match_parent" android:padding="14dp">
+  <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Marginbell" android:textSize="16sp" android:textColor="#FFFFFF" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:layout_marginTop="0dp" android:textStyle="bold" />
+  <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="NEXT CLASS" android:textSize="11sp" android:textColor="#9DE5D8" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:layout_marginTop="5dp" android:textStyle="bold" />
+  <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="No classes scheduled" android:textSize="16sp" android:textColor="#FFFFFF" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:layout_marginTop="0dp" android:id="@+id/mb_class" android:textStyle="bold" />
+  <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="" android:textSize="12sp" android:textColor="#E8E6FF" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:layout_marginTop="0dp" android:id="@+id/mb_class_time" />
+  <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="NEXT DEADLINE" android:textSize="11sp" android:textColor="#9DE5D8" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:layout_marginTop="5dp" android:textStyle="bold" />
+  <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+    <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" android:orientation="vertical">
+  <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="No upcoming deadline" android:textSize="16sp" android:textColor="#FFFFFF" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:layout_marginTop="0dp" android:id="@+id/mb_due" android:textStyle="bold" />
+  <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="" android:textSize="12sp" android:textColor="#E8E6FF" android:maxLines="1" android:ellipsize="end" android:includeFontPadding="false" android:layout_marginTop="0dp" android:id="@+id/mb_due_time" />
+    </LinearLayout>
+    <Button android:id="@+id/mb_done" android:layout_width="wrap_content" android:layout_height="48dp"
+        android:minWidth="48dp" android:text="Done" android:textAllCaps="false" android:visibility="gone"/>
+  </LinearLayout>
+</LinearLayout>
