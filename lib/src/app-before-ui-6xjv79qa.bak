@@ -1,0 +1,360 @@
+part of '../main.dart';
+
+class Scope extends InheritedNotifier<Store> {
+  const Scope(Store store, {required super.child}): super(notifier: store);
+  static Store of(BuildContext c) => c.dependOnInheritedWidgetOfExactType<Scope>()!.notifier!;
+}
+void toast(BuildContext c, Object msg) {
+  if (c.mounted)ScaffoldMessenger.of(c).showSnackBar(SnackBar(content: Text(msg.toString())));
+}
+Future<void> run(BuildContext c, Future<void> Function() action) async {
+  try {
+    await action();
+  }
+  catch (e) {
+    if (c.mounted)toast(c, e);
+  }
+}
+/// Keep account and import operations in the same workspace until they finish.
+Future<void> busyAction(BuildContext context, Future<void> Function() action) async {
+  final navigator = Navigator.of(context);
+  final progress = DialogRoute<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (_) => const PopScope(
+      canPop: false,
+      child: Center(child: CircularProgressIndicator(semanticsLabel: 'Working')),
+    ),
+  );
+  unawaited(navigator.push(progress));
+  try {
+    await action();
+  } catch (error) {
+    if (context.mounted) toast(context, error);
+  } finally {
+    if (progress.isActive) navigator.removeRoute(progress);
+  }
+}
+
+Future<T?> go<T>(BuildContext c, Widget page) => Navigator.of(c).push<T>(MaterialPageRoute(builder: (_) => page));
+Future<bool> confirm(BuildContext c, String title, String body) async => await showDialog<bool>(
+  context: c,
+  builder: (c) => AlertDialog(
+    title: Text(title),
+    content: Text(body),
+    actions: [
+      TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancel')),
+      FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Continue'))
+    ]
+  )
+) ?? false;
+Widget titleLine(String title) => Padding(
+  padding: const EdgeInsets.fromLTRB(4, 20, 4, 8),
+  child: Text(title, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w700))
+);
+Widget tile(String text, {String? sub, IconData? icon, Color? color, VoidCallback? tap, Widget? end}) => Card(
+  child: ListTile(
+    minVerticalPadding: 12,
+    leading: icon == null?null: Icon(icon, color: color),
+    title: Text(text),
+    subtitle: sub == null?null: Text(sub),
+    trailing: end ?? (tap == null?null: const Icon(Icons.chevron_right)),
+    onTap: tap
+  )
+);
+Widget empty(String msg) => Padding(padding: const EdgeInsets.all(18), child: Text(msg));
+Widget page(String title, List<Widget> contents, {Widget? fab, List<Widget>? actions}) => Scaffold(
+  appBar: AppBar(title: Text(title), actions: actions),
+  floatingActionButton: fab,
+  body: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 96), children: contents)
+);
+Widget addButton(String label, VoidCallback tap) => FloatingActionButton.extended(onPressed: tap, icon: const Icon(Icons.add), label: Text(label));
+
+class Marginbell extends StatefulWidget {
+  const Marginbell({super.key});
+  @override State<Marginbell> createState() => _MarginbellState();
+}
+class _MarginbellState extends State<Marginbell> {
+  final store = Store();
+  late Future<void> boot;
+  @override void initState() {
+    super.initState();
+    boot = store.open();
+  }
+  @override void dispose() {
+    store.dispose();
+    super.dispose();
+  }
+  @override Widget build(BuildContext c) => Scope(
+    store,
+    child: ListenableBuilder(
+      listenable: store,
+      builder: (c, _) {
+        ThemeData theme(Brightness b) => ThemeData(
+          useMaterial3: true,
+          colorScheme: ColorScheme.fromSeed(seedColor: Color(store.prefs['accent'] ?? ink.toARGB32()), brightness: b).copyWith(tertiary: b == Brightness.dark?const Color(0xff86dfcf): mint),
+          visualDensity: VisualDensity.standard,
+          materialTapTargetSize: MaterialTapTargetSize.padded,
+          inputDecorationTheme: const InputDecorationTheme(border: OutlineInputBorder()),
+          filledButtonTheme: FilledButtonThemeData(style: FilledButton.styleFrom(minimumSize: const Size(48, 48))),
+          textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(minimumSize: const Size(48, 48)))
+        );
+        return MaterialApp(
+          title: 'Marginbell',
+          debugShowCheckedModeBanner: false,
+          theme: theme(Brightness.light),
+          darkTheme: theme(Brightness.dark),
+          themeMode: ThemeMode.values.byName(store.prefs['theme'] ?? 'system'),
+          home: FutureBuilder<void>(
+            future: boot,
+            builder: (c, snap) {
+              if (snap.hasError) return page(
+                'Could not open Marginbell',
+                [
+                  Text('${snap.error}'),
+                  FilledButton(onPressed: () => setState(() => boot = store.open()), child: const Text('Retry'))
+                ]
+              );
+              if (snap.connectionState != ConnectionState.done) return const Scaffold(
+                body: Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [Icon(Icons.bookmarks_outlined, size: 60), Text('Marginbell'), CircularProgressIndicator()]
+                  )
+                )
+              );
+              if (!store.onboarded) return const Welcome();
+              if (store.owner == null) return const Accounts();
+              return Shell(key: ValueKey(store.owner));
+            }
+          )
+        );
+      }
+    )
+  );
+}
+class Welcome extends StatefulWidget {
+  const Welcome({super.key});
+  @override State<Welcome> createState() => _WelcomeState();
+}
+class _WelcomeState extends State<Welcome> {
+  int index = 0;
+  @override Widget build(BuildContext c) {
+    final s = Scope.of(c);
+    const headlines = ['Make room for your week', 'Keep a course together', 'Study on your own terms'];
+    const copy = [
+      'Plan classes and see what is due today.',
+      'Group tasks, notes and flashcards by subject.',
+      'Start offline as a guest or sign in to sync your coursework.'
+    ];
+    return Scaffold(
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(28),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Spacer(),
+              Icon(
+                [Icons.view_week_outlined, Icons.folder_open, Icons.style_outlined][index],
+                size: 80,
+                color: Theme.of(c).colorScheme.primary
+              ),
+              const SizedBox(height: 28),
+              Text(headlines[index], style: Theme.of(c).textTheme.headlineMedium),
+              const SizedBox(height: 12),
+              Text(copy[index], style: Theme.of(c).textTheme.bodyLarge),
+              const Spacer(),
+              Text('${index+1} of 3'),
+              const SizedBox(height: 12),
+              FilledButton(
+                onPressed: () => run(
+                  c,
+                  () async {
+                    if (index<2) {
+                      setState(() => index++);
+                      return;
+                    }await s.setFlag('onboarded', 'yes');
+                    s.onboarded = true;
+                    s.changed();
+                  }
+                ),
+                child: Text(index == 2?'Get started': 'Next')
+              )
+            ]
+          )
+        )
+      )
+    );
+  }
+}
+class Accounts extends StatefulWidget {
+  const Accounts({super.key});
+  @override State<Accounts> createState() => _AccountsState();
+}
+class _AccountsState extends State<Accounts> {
+  bool signup = false,
+  busy = false;
+  String email = '',
+  password = '';
+  Future<void> submit(String method) async {
+    final s = Scope.of(context);
+    setState(() => busy = true);
+    try {
+      if (method == 'guest') {
+        await s.enter('guest');
+        return;
+      }
+      if (!s.firebase) throw StateError('Firebase setup is required for sign-in. Guest mode is available.');
+      final auth = FirebaseAuth.instance;
+      UserCredential cred;
+      if (method == 'google') {
+        final account = await GoogleSignIn().signIn();
+        if (account == null) return;
+        final token = await account.authentication;
+        cred = await auth.signInWithCredential(GoogleAuthProvider.credential(accessToken: token.accessToken, idToken: token.idToken));
+      }else {
+        cred = signup?await auth.createUserWithEmailAndPassword(email: email.trim(), password: password): await auth.signInWithEmailAndPassword(email: email.trim(), password: password);
+      }
+      await s.enter(cred.user!.uid);
+      unawaited(
+        FirebaseFirestore.instance.collection('users').doc(cred.user!.uid).set({'email': cred.user!.email, 'displayName': cred.user!.displayName}, SetOptions(merge: true)).catchError((Object e) {
+          s.report(e);
+        })
+      );
+    }
+    catch (e) {
+      if (mounted)toast(context, e);
+    }
+    finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+  @override Widget build(BuildContext c) => page(
+    'Marginbell',
+    [
+      titleLine(signup?'Create your account': 'Welcome back'),
+      const SizedBox(height: 16),
+      TextField(
+        keyboardType: TextInputType.emailAddress,
+        decoration: const InputDecoration(labelText: 'Email'),
+        onChanged: (v) => email = v
+      ),
+      const SizedBox(height: 12),
+      TextField(
+        obscureText: true,
+        decoration: const InputDecoration(labelText: 'Password'),
+        onChanged: (v) => password = v
+      ),
+      const SizedBox(height: 16),
+      if (busy)const LinearProgressIndicator(),
+      FilledButton(onPressed: busy?null: () => submit('email'), child: Text(signup?'Sign up': 'Log in')),
+      TextButton(
+        onPressed: busy?null: () => setState(() => signup = !signup),
+        child: Text(signup?'Already have an account? Log in': 'Create an account')
+      ),
+      OutlinedButton(onPressed: busy?null: () => submit('google'), child: const Text('Continue with Google')),
+      TextButton(onPressed: busy?null: () => submit('guest'), child: const Text('Continue as a guest'))
+    ]
+  );
+}
+class Shell extends StatefulWidget {
+  const Shell({super.key});
+  @override State<Shell> createState() => _ShellState();
+}
+class _ShellState extends State<Shell> {
+  int tab = 0;
+  Timer? timer;
+  @override void initState() {
+    super.initState();
+    timer = Timer.periodic(const Duration(minutes: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+  @override void dispose() {
+    timer?.cancel();
+    super.dispose();
+  }
+  @override Widget build(BuildContext c) {
+    final s = Scope.of(c);
+    return Scaffold(
+      body: SafeArea(
+        child: Column(
+          children: [
+            if (s.loading)const LinearProgressIndicator(),
+            if (s.error != null)MaterialBanner(
+              content: Text(s.error!),
+              actions: [
+                TextButton(
+                  onPressed: () {
+                    s.error = null;
+                    s.changed();
+                  },
+                  child: const Text('Dismiss')
+                )
+              ]
+            ),
+            Expanded(child: [const Home(), const Tasks(), const Timetable(), const Study(), const SettingsPage()][tab])
+          ]
+        )
+      ),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: tab,
+        onDestinationSelected: (i) => setState(() => tab = i),
+        destinations: const [
+          NavigationDestination(icon: Icon(Icons.home_outlined), label: 'Home'),
+          NavigationDestination(icon: Icon(Icons.checklist), label: 'Tasks'),
+          NavigationDestination(icon: Icon(Icons.view_week_outlined), label: 'Timetable'),
+          NavigationDestination(icon: Icon(Icons.style_outlined), label: 'Study'),
+          NavigationDestination(icon: Icon(Icons.tune), label: 'Settings')
+        ]
+      )
+    );
+  }
+}
+class Home extends StatelessWidget {
+  const Home({super.key});
+  @override Widget build(BuildContext c) {
+    final s = Scope.of(c),
+    now = DateTime.now();
+    final next = s.of('class').map((r) => (r, nextOccurrence(r, now))).where((x) => x.$2 != null).toList()..sort((a, b) => a.$2!.compareTo(b.$2!));
+    final today = s.of('task').where((r) => taskMatches(r, 'Today', now)).toList()..sort((a, b) => (a['due'] as int).compareTo(b['due']));
+    return page(
+      'Marginbell',
+      [
+        Text('${weekdays[now.weekday-1]} · ${dayLabel(now)}'),
+        titleLine('Today'),
+        Card(
+          color: Theme.of(c).colorScheme.tertiaryContainer,
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('Next class'),
+                const SizedBox(height: 8),
+                Text(
+                  next.isEmpty?'Your timetable is clear': s.courseName(next.first.$1['course']),
+                  style: Theme.of(c).textTheme.headlineSmall
+                ),
+                if (next.isNotEmpty)Text('${dayLabel(next.first.$2!)} · ${clock(next.first.$1['start'])} · ${next.first.$1['room']}')
+              ]
+            )
+          )
+        ),
+        titleLine('Due today'),
+        if (today.isEmpty)empty('No unfinished tasks due today.'),
+        ...today.map((r) => taskTile(c, r)),
+        titleLine('Your workspace'),
+        tile(
+          'Courses',
+          sub: '${s.of('course').length} subjects',
+          icon: Icons.school_outlined,
+          tap: () => go(c, const Courses())
+        ),
+        tile('Calendar', icon: Icons.calendar_month, tap: () => go(c, const CalendarPage())),
+        tile('Student ID studio', icon: Icons.badge_outlined, tap: () => go(c, const IdStudio()))
+      ]
+    );
+  }
+}

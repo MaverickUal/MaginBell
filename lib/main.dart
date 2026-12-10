@@ -1,0 +1,33 @@
+import 'dart:async';
+import 'package:flutter/services.dart' show MethodChannel, PlatformException, MissingPluginException;
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui' as ui;
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:google_sign_in/google_sign_in.dart';
+import 'package:sqflite/sqflite.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:timezone/timezone.dart' as tz;
+import 'package:timezone/data/latest.dart' as zones;
+import 'package:uuid/uuid.dart';
+import 'package:pdfx/pdfx.dart' show PdfControllerPinch, PdfDocument, PdfViewPinch, PdfViewPinchBuilders, DefaultBuilderOptions;
+part 'src/model.dart';
+part 'src/backup.dart';
+part 'src/store.dart';
+part 'src/home_widget.dart';
+part 'src/app.dart';
+part 'src/planner.dart';
+part 'src/study.dart';
+part 'src/settings.dart';
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  runApp(const Marginbell());
+}
